@@ -1,5 +1,6 @@
 import { pool } from "../../config/db.js";
 import AppError from "../../utils/appError.js";
+import { isValidId } from "../../utils/idValidation.js";
 import type { TCreateBookingPayload } from "../../types/index.js";
 
 const createBooking = async (
@@ -8,8 +9,12 @@ const createBooking = async (
 ) => {
   const { event_id, tickets_booked } = payload;
 
-  if (!event_id || tickets_booked === undefined) {
+  if (event_id === undefined || tickets_booked === undefined) {
     throw new AppError(400, "event_id and tickets_booked are required");
+  }
+
+  if (!isValidId(event_id)) {
+    throw new AppError(400, "Invalid event ID");
   }
 
   if (!Number.isInteger(tickets_booked) || tickets_booked <= 0) {
@@ -75,7 +80,7 @@ const getMyBookings = async (attendeeId: number) => {
 };
 
 const cancelBooking = async (bookingId: number, attendeeId: number) => {
-  if (Number.isNaN(bookingId)) {
+  if (!isValidId(bookingId)) {
     throw new AppError(400, "Invalid booking ID");
   }
 
