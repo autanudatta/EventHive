@@ -2,13 +2,13 @@ import { Router } from "express";
 import auth from "../../middleware/auth.middleware.js";
 import { eventController } from "./event.controller.js";
 
-const router = Router();
+const eventRoute = Router();
 
-router.get("/", eventController.getAllEvents);
-router.get("/:id", eventController.getSingleEvent);
+eventRoute.get("/", eventController.getAllEvents);
+eventRoute.get("/:id", eventController.getSingleEvent);
 
-router.post("/", auth("organizer"), eventController.createEvent);
-router.patch("/:id", auth("organizer"), eventController.updateEvent);
-router.delete("/:id", auth("organizer"), eventController.deleteEvent);
+eventRoute.post("/", auth("organizer"), eventController.createEvent);
+eventRoute.patch("/:id", auth("organizer"), eventController.updateEvent);
+eventRoute.delete("/:id", auth("organizer"), eventController.deleteEvent);
 
-export default router;
+export default eventRoute;
