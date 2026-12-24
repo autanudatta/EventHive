@@ -9,6 +9,14 @@ const isMalformedJsonError = (err: unknown): boolean =>
   "type" in err &&
   err.type === "entity.parse.failed";
 
+const getPostgresErrorCode = (err: unknown): string | undefined => {
+  if (typeof err !== "object" || err === null || !("code" in err)) {
+    return undefined;
+  }
+
+  return typeof err.code === "string" ? err.code : undefined;
+};
+
 const globalErrorHandler = (
   err: unknown,
   _req: Request,
@@ -42,6 +50,27 @@ const globalErrorHandler = (
       message: "Malformed JSON",
     });
     return;
+  }
+
+  switch (getPostgresErrorCode(err)) {
+    case "23505":
+      res.status(409).json({
+        success: false,
+        message: "A record with these values already exists",
+      });
+      return;
+    case "22P02":
+      res.status(400).json({
+        success: false,
+        message: "Invalid input format",
+      });
+      return;
+    case "23503":
+      res.status(400).json({
+        success: false,
+        message: "Referenced resource does not exist",
+      });
+      return;
   }
 
   console.error(err);

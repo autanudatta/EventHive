@@ -4,11 +4,11 @@ import { bookingController } from "./booking.controller.js";
 
 const bookingRoute = Router();
 
-bookingRoute.post("/", auth("attendee"), bookingController.createBooking);
-bookingRoute.get("/my-bookings", auth("attendee"), bookingController.getMyBookings);
+bookingRoute.post("/", auth(), bookingController.createBooking);
+bookingRoute.get("/", auth(), bookingController.getMyBookings);
 bookingRoute.patch(
   "/:id/cancel",
-  auth("attendee"),
+  auth(),
   bookingController.cancelBooking
 );
 

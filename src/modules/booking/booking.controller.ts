@@ -8,7 +8,7 @@ const createBooking = async (req: Request, res: Response): Promise<void> => {
   sendResponse(res, {
     statusCode: 201,
     success: true,
-    message: "Booking confirmed successfully",
+    message: "Tickets booked successfully",
     data: result,
   });
 };
