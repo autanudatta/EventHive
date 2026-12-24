@@ -89,6 +89,28 @@ const cancelBooking = async (bookingId: number, attendeeId: number) => {
   try {
     await client.query("BEGIN");
 
+    // Read the event ID without locking the booking row yet.
+    const referenceResult = await client.query(
+      "SELECT event_id FROM bookings WHERE id = $1",
+      [bookingId]
+    );
+    const reference = referenceResult.rows[0];
+
+    if (!reference) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    // Lock the event first, matching the order used by event deletion.
+    const eventResult = await client.query(
+      "SELECT id FROM events WHERE id = $1 FOR UPDATE",
+      [reference.event_id]
+    );
+
+    if (eventResult.rows.length === 0) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    // Now lock and re-read the booking.
     const bookingResult = await client.query(
       "SELECT * FROM bookings WHERE id = $1 FOR UPDATE",
       [bookingId]
@@ -110,7 +132,6 @@ const cancelBooking = async (bookingId: number, attendeeId: number) => {
       throw new AppError(400, "Booking is already cancelled");
     }
 
-    // 1. Mark booking as cancelled
     const updatedBooking = await client.query(
       `UPDATE bookings
        SET status = 'cancelled',
@@ -120,7 +141,6 @@ const cancelBooking = async (bookingId: number, attendeeId: number) => {
       [bookingId]
     );
 
-    // 2. Restore seats back to the event
     await client.query(
       `UPDATE events
        SET available_seats = available_seats + $1,

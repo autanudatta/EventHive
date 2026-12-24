@@ -106,70 +106,85 @@ const getSingleEvent = async (eventId: number) => {
 };
 
 const updateEvent = async (
-    eventId: number,
-    organizerId: number,
-    payload: TUpdateEventPayload
+  eventId: number,
+  organizerId: number,
+  payload: TUpdateEventPayload
 ) => {
-    if (!isValidId(eventId)) {
-        throw new AppError(400, "Invalid event ID");
-    }
+  if (!isValidId(eventId)) {
+    throw new AppError(400, "Invalid event ID");
+  }
 
-    const existing = await pool.query("SELECT * FROM events WHERE id = $1", [
-        eventId,
-    ]);
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const existing = await client.query(
+      "SELECT * FROM events WHERE id = $1 FOR UPDATE",
+      [eventId]
+    );
     const event = existing.rows[0];
 
     if (!event) {
-        throw new AppError(404, "Event not found");
+      throw new AppError(404, "Event not found");
     }
 
     if (event.organizer_id !== organizerId) {
-        throw new AppError(403, "Forbidden: You can only update your own events");
+      throw new AppError(403, "Forbidden: You can only update your own events");
     }
 
     let newAvailableSeats = event.available_seats;
     if (payload.total_seats !== undefined) {
-        const bookedSeats = event.total_seats - event.available_seats;
-        if (payload.total_seats < bookedSeats) {
-            throw new AppError(
-                400,
-                "total_seats cannot be less than already booked seats"
-            );
-        }
-        newAvailableSeats = payload.total_seats - bookedSeats;
+      const bookedSeats = event.total_seats - event.available_seats;
+
+      if (payload.total_seats < bookedSeats) {
+        throw new AppError(
+          400,
+          "total_seats cannot be less than already booked seats"
+        );
+      }
+
+      newAvailableSeats = payload.total_seats - bookedSeats;
     }
 
     if (payload.price !== undefined && payload.price < 0) {
-        throw new AppError(400, "price cannot be negative");
+      throw new AppError(400, "price cannot be negative");
     }
 
-    const result = await pool.query(
-        `UPDATE events
-     SET title = COALESCE($1, title),
-         description = COALESCE($2, description),
-         category = COALESCE($3, category),
-         date = COALESCE($4, date),
-         location = COALESCE($5, location),
-         total_seats = COALESCE($6, total_seats),
-         available_seats = $7,
-         price = COALESCE($8, price),
-         updated_at = NOW()
-     WHERE id = $9
-     RETURNING *`,
-        [
-            payload.title ?? null,
-            payload.description ?? null,
-            payload.category ?? null,
-            payload.date ?? null,
-            payload.location ?? null,
-            payload.total_seats ?? null,
-            newAvailableSeats,
-            payload.price ?? null,
-            eventId,
-        ]
+    const result = await client.query(
+      `UPDATE events
+       SET title = COALESCE($1, title),
+           description = COALESCE($2, description),
+           category = COALESCE($3, category),
+           date = COALESCE($4, date),
+           location = COALESCE($5, location),
+           total_seats = COALESCE($6, total_seats),
+           available_seats = $7,
+           price = COALESCE($8, price),
+           updated_at = NOW()
+       WHERE id = $9
+       RETURNING *`,
+      [
+        payload.title ?? null,
+        payload.description ?? null,
+        payload.category ?? null,
+        payload.date ?? null,
+        payload.location ?? null,
+        payload.total_seats ?? null,
+        newAvailableSeats,
+        payload.price ?? null,
+        eventId,
+      ]
     );
 
+    await client.query("COMMIT");
     return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 const deleteEvent = async (eventId: number, organizerId: number) => {
