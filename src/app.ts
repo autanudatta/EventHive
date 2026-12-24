@@ -2,6 +2,7 @@ import express, { Application, Request, Response } from "express";
 import authRoute from "./modules/auth/auth.route.js";
 import eventRoute from "./modules/event/event.route.js";
 import bookingRoute from "./modules/booking/booking.route.js";
+import globalErrorHandler from "./middleware/error.middleware.js";
 
 const app: Application = express();
 
@@ -26,5 +27,7 @@ app.use((req: Request, res: Response) => {
     message: `Route not found: ${req.method} ${req.originalUrl}`,
   });
 });
+
+app.use(globalErrorHandler);
 
 export default app;
